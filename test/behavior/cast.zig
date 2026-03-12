@@ -2632,6 +2632,59 @@ test "@floatCast on vector" {
     try comptime S.doTheTest();
 }
 
+test "@floatCast on f16 vector" {
+    if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
+    if (builtin.zig_backend == .stage2_wasm) return error.SkipZigTest; // TODO
+    if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
+    if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
+    if (builtin.zig_backend == .stage2_riscv64) return error.SkipZigTest;
+
+    const S = struct {
+        fn doTheTest() !void {
+            // f16 → f32 widening (fpext)
+            {
+                var a: @Vector(8, f16) = .{ 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 };
+                _ = &a;
+                const b: @Vector(8, f32) = @floatCast(a);
+                try expectEqual(@Vector(8, f32){ 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 }, b);
+            }
+            // f32 → f16 narrowing (fptrunc)
+            {
+                var a: @Vector(8, f32) = .{ 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 };
+                _ = &a;
+                const b: @Vector(8, f16) = @floatCast(a);
+                try expectEqual(@Vector(8, f16){ 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0 }, b);
+            }
+            // f16 → f32 → f16 roundtrip
+            {
+                var original: @Vector(4, f16) = .{ 0.5, -0.5, 1.0, -1.0 };
+                _ = &original;
+                const widened: @Vector(4, f32) = @floatCast(original);
+                const narrowed: @Vector(4, f16) = @floatCast(widened);
+                try expectEqual(original, narrowed);
+            }
+            // f16 → f64 widening
+            {
+                var a: @Vector(4, f16) = .{ 1.0, 2.0, 3.0, 4.0 };
+                _ = &a;
+                const b: @Vector(4, f64) = @floatCast(a);
+                try expectEqual(@Vector(4, f64){ 1.0, 2.0, 3.0, 4.0 }, b);
+            }
+            // 16-wide f16 vector (SIMD-width test for ML workloads)
+            {
+                var a: @Vector(16, f16) = .{ 0.5, -0.5, 1.0, -1.0, 0.0, 0.25, -0.25, 0.125, 0.5, -0.5, 1.0, -1.0, 0.0, 0.25, -0.25, 0.125 };
+                _ = &a;
+                const b: @Vector(16, f32) = @floatCast(a);
+                const c: @Vector(16, f16) = @floatCast(b);
+                try expectEqual(a, c);
+            }
+        }
+    };
+
+    try S.doTheTest();
+    try comptime S.doTheTest();
+}
+
 test "@ptrFromInt on vector" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_wasm) return error.SkipZigTest; // TODO
